@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>学生管理 - ExamHub</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <style>
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-box input {
+      width: 280px;
+    }
+    .table-wrapper {
+      overflow-x: auto;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .data-table th,
+    .data-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .data-table th {
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .data-table tbody tr {
+      transition: background var(--transition);
+    }
+    .data-table tbody tr:hover {
+      background: var(--bg-card-hover);
+    }
+    .data-table .actions-cell {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .data-table .actions-cell button {
+      padding: 4px 12px;
+      font-size: 0.78rem;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+      background: var(--bg-glass);
+      color: var(--text-secondary);
+    }
+    .data-table .actions-cell button:hover {
+      background: var(--info-bg);
+      color: var(--text-primary);
+    }
+    .data-table .actions-cell .btn-assign {
+      color: var(--primary-light);
+      background: var(--info-bg);
+    }
+    .data-table .actions-cell .btn-assign:hover {
+      background: rgba(99, 102, 241, 0.25);
+    }
+    .badge-exam-count {
+      display: inline-block;
+      font-size: 0.78rem;
+      padding: 2px 10px;
+      border-radius: 12px;
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--primary-light);
+    }
+    .assign-paper-list {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+    }
+    .assign-paper-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background var(--transition);
+      border-bottom: 1px solid var(--border-glass);
+      font-size: 0.85rem;
+    }
+    .assign-paper-item:last-child {
+      border-bottom: none;
+    }
+    .assign-paper-item:hover {
+      background: rgba(99, 102, 241, 0.06);
+    }
+    .assign-paper-item .paper-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .assign-paper-item .paper-info .paper-title {
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .assign-paper-item .paper-info .paper-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    .assign-paper-item .btn-select {
+      flex-shrink: 0;
+      margin-left: 12px;
+      padding: 3px 14px;
+      font-size: 0.78rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--primary);
+      background: transparent;
+      color: var(--primary-light);
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+    }
+    .assign-paper-item .btn-select:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* 成绩弹窗 */
+    .score-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .score-stat {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: center;
+    }
+    .score-stat .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary-light), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .score-stat .stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    .records-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .records-table th,
+    .records-table td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .records-table th {
+      background: var(--bg-card);
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 0.78rem;
+    }
+    .records-table tbody tr:hover {
+      background: var(--bg-card-hover);
+    }
+    .rate-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .rate-high { background: rgba(34, 197, 94, 0.12); color: var(--success); }
+    .rate-mid  { background: rgba(234, 179, 8, 0.12);  color: var(--warning); }
+    .rate-low  { background: rgba(239, 68, 68, 0.12);  color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <th:block th:replace="~{fragments/header :: navbar}" />
+
+  <div class="page-wrapper">
+    <div class="container">
+
+      <div class="page-header">
+        <h1>学生管理</h1>
+        <p>查看学生信息，指派试卷给学生参加考试</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <input type="text" class="form-input" id="searchInput" placeholder="搜索学生姓名或用户名..." oninput="filterStudents()">
+        </div>
+        <span class="text-muted text-sm" id="studentCount"></span>
+      </div>
+
+      <!-- 学生列表 -->
+      <div class="table-wrapper">
+        <table class="data-table" id="studentTable">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>姓名</th>
+              <th>用户名</th>
+              <th>邮箱</th>
+              <th>考试次数</th>
+              <th>最近考试</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="studentTbody">
+          </tbody>
+        </table>
+      </div>
+      <div class="loading-placeholder" id="studentLoading">
+        <div class="spinner spinner-center"></div>
+      </div>
+      <div class="empty-state hidden" id="studentEmpty">
+        <div class="empty-icon">📋</div>
+        <p>暂无学生</p>
+      </div>
+
+    </div>
+  </div>
+
+  <th:block th:replace="~{fragments/footer :: footer}" />
+
+  <!-- 指派试卷模态框 -->
+  <div class="modal-overlay hidden" id="assignModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>指派试卷</h3>
+        <button class="modal-close" onclick="Modal.close('#assignModal')">&times;</button>
+      </div>
+      <div id="assignStudentInfo" style="padding:0 0 12px;color:var(--text-secondary);font-size:0.9rem;"></div>
+      <div class="assign-paper-list" id="assignPaperList">
+        <div class="loading-placeholder"><div class="spinner spinner-center spinner-sm"></div></div>
+      </div>
+      <div id="assignError" class="form-error hidden" style="margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- 学生成绩弹窗 -->
+  <div class="modal-overlay hidden" id="scoreModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="scoreModalTitle">考试成绩</h3>
+        <button class="modal-close" onclick="Modal.close('#scoreModal')">&times;</button>
+      </div>
+      <div class="score-summary" id="scoreSummary" style="display:none;"></div>
+      <div class="table-wrapper" id="scoreTableWrapper">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th>试卷名称</th>
+              <th>考试时间</th>
+              <th>得分</th>
+              <th>总分</th>
+              <th>正确率</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="scoreTbody"></tbody>
+        </table>
+      </div>
+      <div class="loading-placeholder" id="scoreLoading">
+        <div class="spinner spinner-center"></div>
+      </div>
+      <div class="empty-state hidden" id="scoreEmpty">
+        <div class="empty-icon">📋</div>
+        <p>该学生暂无考试记录</p>
+      </div>
+    </div>
+  </div>
+
+  <script th:src="@{/js/app.js}"></script>
+  <script>
+    /*<![CDATA[*/
+    var allStudents = [];
+    var currentAssignStudentId = null;
+
+    (function() {
+      var user = getCurrentUser();
+      if (!user) { window.location.href = '/auth/login'; return; }
+      if (!isTeacher()) { window.location.href = '/'; return; }
+      loadStudents();
+    })();
+
+    function loadStudents() {
+      document.getElementById('studentTbody').innerHTML = '';
+      document.getElementById('studentLoading').classList.remove('hidden');
+      document.getElementById('studentEmpty').classList.add('hidden');
+
+      api.get('/teacher/students').then(function(resp) {
+        document.getElementById('studentLoading').classList.add('hidden');
+        allStudents = resp.data || [];
+        if (allStudents.length === 0) {
+          document.getElementById('studentEmpty').classList.remove('hidden');
+          document.getElementById('studentCount').textContent = '';
+          return;
+        }
+        document.getElementById('studentCount').textContent = '共 ' + allStudents.length + ' 名学生';
+        renderTable(allStudents);
+      }).catch(function(err) {
+        document.getElementById('studentLoading').classList.add('hidden');
+        Toast.error('加载学生列表失败：' + (err.message || ''));
+      });
+    }
+
+    function renderTable(students) {
+      var tbody = document.getElementById('studentTbody');
+      tbody.innerHTML = '';
+      students.forEach(function(s) {
+        var tr = document.createElement('tr');
+        var lastExam = s.lastExamTime ? formatDate(s.lastExamTime) : '暂无记录';
+        var examCountHtml = '<span class="badge-exam-count">' + (s.examCount || 0) + ' 次</span>';
+        tr.innerHTML =
+          '<td>' + s.id + '</td>' +
+          '<td><strong>' + escapeHtml(s.realName || '--') + '</strong></td>' +
+          '<td>' + escapeHtml(s.username) + '</td>' +
+          '<td>' + escapeHtml(s.email || '--') + '</td>' +
+          '<td>' + examCountHtml + '</td>' +
+          '<td>' + lastExam + '</td>' +
+          '<td><div class="actions-cell">' +
+            '<button class="btn-assign" onclick="openAssignModal(' + s.id + ', \'' + escapeHtml(s.realName || s.username) + '\')">指派试卷</button>' +
+            '<button onclick="openScoreModal(' + s.id + ', \'' + escapeHtml(s.realName || s.username) + '\')">查看成绩</button>' +
+          '</div></td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterStudents() {
+      var keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+      if (!keyword) {
+        renderTable(allStudents);
+        return;
+      }
+      var filtered = allStudents.filter(function(s) {
+        return (s.username || '').toLowerCase().includes(keyword)
+            || (s.realName || '').toLowerCase().includes(keyword)
+            || (s.email || '').toLowerCase().includes(keyword);
+      });
+      renderTable(filtered);
+    }
+
+    /* ===== 指派试卷 ===== */
+    function openAssignModal(studentId, studentName) {
+      currentAssignStudentId = studentId;
+      document.getElementById('assignStudentInfo').textContent = '学生：' + studentName;
+      document.getElementById('assignPaperList').innerHTML =
+        '<div class="loading-placeholder"><div class="spinner spinner-center spinner-sm"></div></div>';
+      document.getElementById('assignError').classList.add('hidden');
+      Modal.open('#assignModal');
+
+      api.get('/teacher/papers').then(function(resp) {
+        var papers = resp.data || [];
+        var listEl = document.getElementById('assignPaperList');
+        if (papers.length === 0) {
+          listEl.innerHTML = '<p class="text-muted" style="padding:20px;text-align:center;">暂无已发布试卷</p>';
+          return;
+        }
+        var html = '';
+        papers.forEach(function(p) {
+          html +=
+            '<div class="assign-paper-item">' +
+              '<div class="paper-info">' +
+                '<div class="paper-title">' + escapeHtml(p.title) + '</div>' +
+                '<div class="paper-meta">' + (p.totalScore || 0) + '分 / ' + (p.duration || 0) + '分钟</div>' +
+              '</div>' +
+              '<button class="btn-select" onclick="doAssign(' + p.id + ')">指派</button>' +
+            '</div>';
+        });
+        listEl.innerHTML = html;
+      }).catch(function(err) {
+        document.getElementById('assignPaperList').innerHTML =
+          '<p class="text-muted" style="padding:20px;text-align:center;">加载试卷失败</p>';
+      });
+    }
+
+    function doAssign(paperId) {
+      confirm('确定要将此试卷指派给该学生吗？').then(function(ok) {
+        if (!ok) return;
+        api.post('/teacher/assign', { paperId: paperId, studentId: currentAssignStudentId }).then(function(resp) {
+          Toast.success('试卷已指派：' + (resp.data.paperTitle || ''));
+          Modal.close('#assignModal');
+          loadStudents();
+        }).catch(function(err) {
+          document.getElementById('assignError').textContent = err.message || '指派失败';
+          document.getElementById('assignError').classList.remove('hidden');
+        });
+      });
+    }
+
+    /* ===== 查看学生成绩 ===== */
+    function openScoreModal(studentId, studentName) {
+      document.getElementById('scoreModalTitle').textContent = studentName + ' 的考试成绩';
+      document.getElementById('scoreTbody').innerHTML = '';
+      document.getElementById('scoreSummary').style.display = 'none';
+      document.getElementById('scoreLoading').classList.remove('hidden');
+      document.getElementById('scoreEmpty').classList.add('hidden');
+      document.getElementById('scoreTableWrapper').style.display = 'none';
+      Modal.open('#scoreModal');
+
+      api.get('/teacher/student/' + studentId + '/records').then(function(resp) {
+        document.getElementById('scoreLoading').classList.add('hidden');
+        var records = resp.data || [];
+        if (records.length === 0) {
+          document.getElementById('scoreEmpty').classList.remove('hidden');
+          return;
+        }
+        document.getElementById('scoreTableWrapper').style.display = '';
+        renderScoreTable(records);
+      }).catch(function(err) {
+        document.getElementById('scoreLoading').classList.add('hidden');
+        Toast.error('加载成绩失败：' + (err.message || ''));
+      });
+    }
+
+    function renderScoreTable(records, studentId, studentName) {
+      var tbody = document.getElementById('scoreTbody');
+      tbody.innerHTML = '';
+
+      // 汇总统计
+      var totalExams = records.length;
+      var avgRate = 0;
+      var passed = 0;
+      records.forEach(function(r) {
+        avgRate += r.correctRate || 0;
+        if ((r.correctRate || 0) >= 60) passed++;
+      });
+      avgRate = totalExams > 0 ? Math.round(avgRate / totalExams) : 0;
+      document.getElementById('scoreSummary').style.display = '';
+      document.getElementById('scoreSummary').innerHTML =
+        '<div class="score-stat"><div class="stat-value">' + totalExams + '</div><div class="stat-label">考试次数</div></div>' +
+        '<div class="score-stat"><div class="stat-value">' + avgRate + '%</div><div class="stat-label">平均正确率</div></div>' +
+        '<div class="score-stat"><div class="stat-value">' + passed + ' / ' + totalExams + '</div><div class="stat-label">及格次数</div></div>';
+
+      records.forEach(function(r) {
+        var tr = document.createElement('tr');
+        var rate = r.correctRate || 0;
+        var rateClass = rate >= 80 ? 'rate-high' : (rate >= 60 ? 'rate-mid' : 'rate-low');
+        var rateHtml = '<span class="rate-badge ' + rateClass + '">' + rate + '%</span>';
+        var examTime = r.submitTime ? formatDate(r.submitTime) : '--';
+        tr.innerHTML =
+          '<td><strong>' + escapeHtml(r.paperTitle) + '</strong></td>' +
+          '<td>' + examTime + '</td>' +
+          '<td>' + (r.score || 0) + '</td>' +
+          '<td>' + (r.paperTotalScore || 100) + '</td>' +
+          '<td>' + rateHtml + '</td>' +
+          '<td><div class="actions-cell">' +
+            '<button style="padding:2px 10px;font-size:0.78rem;border-radius:10px;border:1px solid var(--border-glass);background:transparent;color:var(--text-secondary);cursor:pointer;font-family:var(--font-family);" onclick="viewResult(' + r.id + ')">详情</button>' +
+            '<button style="padding:2px 10px;font-size:0.78rem;border-radius:10px;border:1px solid #fecaca;background:transparent;color:#ef4444;cursor:pointer;font-family:var(--font-family);" onclick="deleteRecord(' + r.id + ', ' + studentId + ', \'' + escapeHtml(studentName) + '\')">删除</button>' +
+          '</div></td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function viewResult(recordId) {
+      window.open('/exam/result/' + recordId, '_blank');
+    }
+
+    function deleteRecord(recordId, studentId, studentName) {
+      confirm('确定要删除该成绩记录吗？将同时删除答题详情和AI建议，不可恢复。').then(function(ok) {
+        if (!ok) return;
+        api.delete('/teacher/student/records/' + recordId).then(function(resp) {
+          Toast.success('成绩记录已删除');
+          openScoreModal(studentId, studentName);
+        }).catch(function(err) {
+          Toast.error('删除失败：' + (err.message || ''));
+        });
+      });
+    }
+    /*]]>*/
+  </script>
+</body>
+</html>

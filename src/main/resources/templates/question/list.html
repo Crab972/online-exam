@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>题库管理 - ExamHub</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <style>
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .filter-bar .form-input,
+    .filter-bar .form-select {
+      width: auto;
+      min-width: 130px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+    }
+    .filter-bar .form-input {
+      min-width: 180px;
+    }
+
+    /* 题目表格 */
+    .question-content-cell {
+      max-width: 400px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .type-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+    .type-single { background: rgba(59,130,246,0.12); color: #60a5fa; }
+    .type-multi  { background: rgba(139,92,246,0.12); color: #a78bfa; }
+    .type-judge  { background: rgba(34,211,238,0.12); color: var(--cyan); }
+
+    .difficulty-stars {
+      color: var(--warning);
+      font-size: 0.85rem;
+    }
+
+    .action-btns {
+      display: flex;
+      gap: 6px;
+    }
+    .action-btns button {
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      border-radius: var(--radius-sm);
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+    }
+    .btn-edit {
+      background: var(--info-bg);
+      color: var(--primary-light);
+    }
+    .btn-edit:hover { background: rgba(99,102,241,0.25); }
+    .btn-delete {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .btn-delete:hover { background: rgba(239,68,68,0.22); }
+
+    /* 新增/编辑模态框 - 选项列表 */
+    .option-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .option-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .option-item input[type="radio"],
+    .option-item input[type="checkbox"] {
+      accent-color: var(--primary);
+    }
+    .option-item .form-input {
+      flex: 1;
+    }
+    .option-item .remove-option {
+      background: none;
+      border: none;
+      color: var(--danger);
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 2px 6px;
+    }
+
+    @media (max-width: 768px) {
+      .filter-bar { width: 100%; }
+      .filter-bar .form-input,
+      .filter-bar .form-select { flex: 1; min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <th:block th:replace="~{fragments/header :: navbar}" />
+
+  <div class="page-wrapper">
+    <div class="container">
+
+      <div class="page-header">
+        <h1>题库管理</h1>
+        <p>管理所有题目，支持筛选和批量操作</p>
+      </div>
+
+      <!-- 工具栏 -->
+      <div class="toolbar">
+        <div class="filter-bar">
+          <select class="form-select" id="filterType">
+            <option value="">全部题型</option>
+            <option value="single">单选题</option>
+            <option value="multi">多选题</option>
+            <option value="judge">判断题</option>
+          </select>
+          <select class="form-select" id="filterDifficulty">
+            <option value="">全部难度</option>
+            <option value="easy">简单</option>
+            <option value="medium">中等</option>
+            <option value="hard">困难</option>
+          </select>
+          <input type="text" class="form-input" id="filterKnowledge" placeholder="知识点">
+          <input type="text" class="form-input" id="filterKeyword" placeholder="搜索题干…">
+          <button class="btn btn-outline btn-sm" onclick="loadQuestions(1)">搜索</button>
+        </div>
+        <button class="btn btn-primary" onclick="openQuestionModal()">+ 新增题目</button>
+      </div>
+
+      <!-- 题目表格 -->
+      <div class="glass-card" style="padding:0;overflow:hidden;">
+        <table class="data-table" id="questionTable">
+          <thead>
+            <tr>
+              <th style="width:50px;">#</th>
+              <th>题干</th>
+              <th style="width:90px;">题型</th>
+              <th style="width:90px;">难度</th>
+              <th style="width:120px;">知识点</th>
+              <th style="width:140px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="questionBody">
+            <!-- 动态渲染 -->
+          </tbody>
+        </table>
+        <div class="loading-placeholder" id="tableLoading">
+          <div class="spinner spinner-center"></div>
+        </div>
+        <div class="empty-state hidden" id="tableEmpty">
+          <div class="empty-icon">📭</div>
+          <p>暂无题目，点击「新增题目」创建</p>
+        </div>
+      </div>
+
+      <!-- 分页 -->
+      <div class="pagination" id="pagination"></div>
+
+    </div>
+  </div>
+
+  <th:block th:replace="~{fragments/footer :: footer}" />
+
+  <!-- 新增/编辑题目模态框 -->
+  <div class="modal-overlay hidden" id="questionModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="modalTitle">新增题目</h3>
+        <button class="modal-close" onclick="Modal.close('#questionModal')">&times;</button>
+      </div>
+      <form id="questionForm">
+        <input type="hidden" id="questionId">
+
+        <div class="form-group">
+          <label>题型 <span class="text-danger">*</span></label>
+          <select class="form-select" id="qType" onchange="renderOptions()" required>
+            <option value="single">单选题</option>
+            <option value="multi">多选题</option>
+            <option value="judge">判断题</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>题干 <span class="text-danger">*</span></label>
+          <textarea class="form-textarea" id="qContent" placeholder="请输入题干内容" required></textarea>
+        </div>
+
+        <!-- 选项区（单选/多选） -->
+        <div class="form-group" id="optionsGroup">
+          <label>选项</label>
+          <div class="option-list" id="optionsList"></div>
+          <button type="button" class="btn btn-outline btn-sm mt-8" onclick="addOption()">+ 添加选项</button>
+        </div>
+
+        <!-- 正确答案 -->
+        <div class="form-group" id="answerGroup">
+          <label>正确答案 <span class="text-danger">*</span></label>
+          <input type="text" class="form-input" id="qAnswer" placeholder="单选题/判断题直接填，多选题用逗号分隔" required>
+          <span class="form-hint">单选题填 A/B/C/D；多选题填 A,B,C；判断题填 正确/错误</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>难度</label>
+            <select class="form-select" id="qDifficulty">
+              <option value="easy">简单</option>
+              <option value="medium" selected>中等</option>
+              <option value="hard">困难</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>知识点</label>
+            <input type="text" class="form-input" id="qKnowledge" placeholder="如：Java基础">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>解析</label>
+          <textarea class="form-textarea" id="qAnalysis" placeholder="题目解析（可选）"></textarea>
+        </div>
+
+        <div id="formError" class="form-error hidden" style="margin-bottom:12px;"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" onclick="Modal.close('#questionModal')">取消</button>
+          <button type="submit" class="btn btn-primary" id="submitBtn">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script th:src="@{/js/app.js}"></script>
+  <script>
+    /*<![CDATA[*/
+    var currentPage = 1;
+    var pageSize = 10;
+    var totalPages = 1;
+
+    (function() {
+      if (!getCurrentUser()) { window.location.href = '/auth/login'; return; }
+      if (!isTeacher()) {
+        Toast.error('只有教师可以访问题库管理');
+        setTimeout(function() { window.location.href = '/'; }, 800);
+        return;
+      }
+      loadQuestions(1);
+    })();
+
+    function loadQuestions(page) {
+      currentPage = page || 1;
+      document.getElementById('questionBody').innerHTML = '';
+      document.getElementById('tableLoading').classList.remove('hidden');
+      document.getElementById('tableEmpty').classList.add('hidden');
+
+      var params = {
+        page: currentPage,
+        size: pageSize,
+        type: document.getElementById('filterType').value || undefined,
+        difficulty: document.getElementById('filterDifficulty').value || undefined,
+        knowledgePoint: document.getElementById('filterKnowledge').value.trim() || undefined,
+        keyword: document.getElementById('filterKeyword').value.trim() || undefined,
+      };
+
+      api.get('/question/list', params).then(function(resp) {
+        document.getElementById('tableLoading').classList.add('hidden');
+        var data = resp.data;
+        if (!data || !data.records || data.records.length === 0) {
+          document.getElementById('tableEmpty').classList.remove('hidden');
+          return;
+        }
+        renderTable(data.records);
+        totalPages = data.pages || 1;
+        renderPagination();
+      }).catch(function() {
+        document.getElementById('tableLoading').classList.add('hidden');
+        Toast.error('加载题目失败');
+      });
+    }
+
+    function renderTable(records) {
+      var tbody = document.getElementById('questionBody');
+      tbody.innerHTML = '';
+      records.forEach(function(q, i) {
+        var idx = (currentPage - 1) * pageSize + i + 1;
+        var typeMap = { single: '单选题', multi: '多选题', judge: '判断题' };
+        var typeClass = { single: 'type-single', multi: 'type-multi', judge: 'type-judge' }[q.type] || '';
+        var typeLabel = typeMap[q.type] || q.type;
+
+        var diffStars = '';
+        var diff = q.difficulty === 'hard' ? 3 : q.difficulty === 'medium' ? 2 : 1;
+        for (var d = 0; d < diff; d++) diffStars += '★';
+        for (var d2 = diff; d2 < 3; d2++) diffStars += '☆';
+
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td class="text-muted">' + idx + '</td>' +
+          '<td><div class="question-content-cell" title="' + escapeHtml(q.content) + '">' + escapeHtml(q.content) + '</div></td>' +
+          '<td><span class="type-badge ' + typeClass + '">' + typeLabel + '</span></td>' +
+          '<td><span class="difficulty-stars">' + diffStars + '</span></td>' +
+          '<td class="text-secondary">' + escapeHtml(q.knowledgePoint || '--') + '</td>' +
+          '<td>' +
+            '<div class="action-btns">' +
+              '<button class="btn-edit" onclick="editQuestion(' + q.id + ')">编辑</button>' +
+              '<button class="btn-delete" onclick="deleteQuestion(' + q.id + ')">删除</button>' +
+            '</div>' +
+          '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderPagination() {
+      var container = document.getElementById('pagination');
+      if (totalPages <= 1) { container.innerHTML = ''; return; }
+      var html = '';
+      html += '<button ' + (currentPage <= 1 ? 'disabled' : '') + ' onclick="loadQuestions(' + (currentPage-1) + ')">‹</button>';
+      for (var p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+          html += '<button class="' + (p === currentPage ? 'active' : '') + '" onclick="loadQuestions(' + p + ')">' + p + '</button>';
+        } else if (p === currentPage - 2 || p === currentPage + 2) {
+          html += '<button disabled>…</button>';
+        }
+      }
+      html += '<button ' + (currentPage >= totalPages ? 'disabled' : '') + ' onclick="loadQuestions(' + (currentPage+1) + ')">›</button>';
+      container.innerHTML = html;
+    }
+
+    /* ===== 新增/编辑题目 ===== */
+    function openQuestionModal(id) {
+      document.getElementById('questionForm').reset();
+      document.getElementById('questionId').value = '';
+      document.getElementById('modalTitle').textContent = '新增题目';
+      document.getElementById('formError').classList.add('hidden');
+      renderOptions();
+      Modal.open('#questionModal');
+    }
+
+    window.editQuestion = function(id) {
+      api.get('/question/' + id).then(function(resp) {
+        var q = resp.data;
+        document.getElementById('questionId').value = q.id;
+        document.getElementById('modalTitle').textContent = '编辑题目';
+        document.getElementById('qType').value = q.type;
+        document.getElementById('qContent').value = q.content;
+        document.getElementById('qAnswer').value = q.answer;
+        document.getElementById('qDifficulty').value = q.difficulty || 'medium';
+        document.getElementById('qKnowledge').value = q.knowledgePoint || '';
+        document.getElementById('qAnalysis').value = q.analysis || '';
+        renderOptions(q);
+        Modal.open('#questionModal');
+      }).catch(function() {
+        Toast.error('加载题目详情失败');
+      });
+    };
+
+    function renderOptions(q) {
+      var type = document.getElementById('qType').value;
+      var optionsGroup = document.getElementById('optionsGroup');
+      var answerGroup = document.getElementById('answerGroup');
+      var list = document.getElementById('optionsList');
+
+      if (type === 'judge') {
+        optionsGroup.style.display = 'none';
+        answerGroup.querySelector('.form-hint').textContent = '判断题填"正确"或"错误"';
+        return;
+      }
+
+      optionsGroup.style.display = '';
+      answerGroup.querySelector('.form-hint').textContent =
+        type === 'single' ? '单选题填 A/B/C/D' : '多选题填 A,B,C（逗号分隔）';
+
+      var options = [];
+      if (q && q.options) {
+        try { options = JSON.parse(q.options); } catch(e) { options = []; }
+      }
+      if (options.length === 0) {
+        options = type === 'single' ? ['A','B','C','D'] : ['A','B','C','D'];
+      }
+
+      list.innerHTML = '';
+      var inputType = type === 'single' ? 'radio' : 'checkbox';
+      var name = 'qOptionCorrect';
+      options.forEach(function(opt, i) {
+        var letter = typeof opt === 'string' ? String.fromCharCode(65 + i) : (opt.label || String.fromCharCode(65 + i));
+        var text = typeof opt === 'string' ? opt : (opt.text || '');
+        var checked = typeof opt === 'object' && opt.correct ? 'checked' : '';
+        var div = document.createElement('div');
+        div.className = 'option-item';
+        div.innerHTML =
+          '<input type="' + inputType + '" name="' + name + '" ' + checked + ' value="' + letter + '">' +
+          '<input type="text" class="form-input" value="' + escapeHtml(text) + '" placeholder="选项内容" data-label="' + letter + '">' +
+          '<button type="button" class="remove-option" onclick="this.parentElement.remove()">✕</button>';
+        list.appendChild(div);
+      });
+    }
+
+    function addOption() {
+      var list = document.getElementById('optionsList');
+      var count = list.children.length;
+      var letter = String.fromCharCode(65 + count);
+      var type = document.getElementById('qType').value;
+      var inputType = type === 'single' ? 'radio' : 'checkbox';
+      var div = document.createElement('div');
+      div.className = 'option-item';
+      div.innerHTML =
+        '<input type="' + inputType + '" name="qOptionCorrect" value="' + letter + '">' +
+        '<input type="text" class="form-input" placeholder="选项内容" data-label="' + letter + '">' +
+        '<button type="button" class="remove-option" onclick="this.parentElement.remove()">✕</button>';
+      list.appendChild(div);
+    }
+
+    /* 提交题目 */
+    document.getElementById('questionForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var type = document.getElementById('qType').value;
+      var content = document.getElementById('qContent').value.trim();
+      var answer = document.getElementById('qAnswer').value.trim();
+      var errEl = document.getElementById('formError');
+
+      if (!content) { errEl.textContent = '请输入题干'; errEl.classList.remove('hidden'); return; }
+      if (!answer && type !== 'judge') { errEl.textContent = '请输入正确答案'; errEl.classList.remove('hidden'); return; }
+
+      /* 收集选项 */
+      var options = [];
+      if (type !== 'judge') {
+        document.querySelectorAll('#optionsList .option-item input[type="text"]').forEach(function(inp) {
+          if (inp.value.trim()) options.push({ label: inp.dataset.label, text: inp.value.trim() });
+        });
+      }
+
+      var payload = {
+        type: type,
+        content: content,
+        answer: answer,
+        difficulty: document.getElementById('qDifficulty').value,
+        knowledgePoint: document.getElementById('qKnowledge').value.trim(),
+        analysis: document.getElementById('qAnalysis').value.trim(),
+      };
+      if (options.length > 0) payload.options = JSON.stringify(options);
+
+      var id = document.getElementById('questionId').value;
+      var method = id ? 'put' : 'post';
+      var url = id ? '/question/' + id : '/question/add';
+
+      try {
+        await api[method](url, payload);
+        Toast.success(id ? '更新成功' : '创建成功');
+        Modal.close('#questionModal');
+        loadQuestions(currentPage);
+      } catch (err) {
+        errEl.textContent = err.message || '操作失败';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    /* 删除题目 */
+    window.deleteQuestion = function(id) {
+      Confirm('确定要删除这道题目吗？此操作不可恢复。').then(function(ok) {
+        if (!ok) return;
+        api.delete('/question/' + id).then(function() {
+          Toast.success('删除成功');
+          loadQuestions(currentPage);
+        }).catch(function() {
+          Toast.error('删除失败');
+        });
+      });
+    };
+    /*]]>*/
+  </script>
+</body>
+</html>

@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>考试中 - ExamHub</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <style>
+    .exam-container {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+      min-height: calc(100vh - 180px);
+    }
+    .exam-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 0;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border-glass);
+    }
+    .exam-header h2 {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .countdown {
+      font-size: 1.6rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--cyan);
+      background: rgba(34,211,238,0.08);
+      padding: 8px 20px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(34,211,238,0.2);
+      transition: all var(--transition);
+    }
+    .countdown.countdown-warn {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    /* 左侧题目导航 */
+    .question-nav {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      height: fit-content;
+      position: sticky;
+      top: 80px;
+    }
+    .question-nav h4 {
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+    .nav-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-glass);
+      background: var(--bg-glass);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all var(--transition);
+      font-family: var(--font-family);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-btn:hover {
+      border-color: var(--primary);
+      color: var(--text-primary);
+    }
+    .nav-btn.current {
+      border-color: var(--primary);
+      background: rgba(99,102,241,0.15);
+      color: var(--primary-light);
+      box-shadow: 0 0 10px rgba(99,102,241,0.2);
+    }
+    .nav-btn.answered {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    /* 右侧题目区 */
+    .question-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+    }
+    .question-number {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .question-content {
+      font-size: 1.15rem;
+      margin-bottom: 28px;
+      line-height: 1.7;
+    }
+    .question-type-badge {
+      display: inline-block;
+      padding: 2px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      margin-bottom: 12px;
+    }
+
+    /* 选项 */
+    .options-area {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .option-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 20px;
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all var(--transition);
+      font-size: 0.95rem;
+    }
+    .option-item:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-glass);
+    }
+    .option-item.selected {
+      background: var(--info-bg);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+    }
+    .option-radio {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all var(--transition);
+    }
+    .option-item.selected .option-radio {
+      border-color: var(--primary);
+      background: var(--primary);
+    }
+    .option-item.selected .option-radio::after {
+      content: "";
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .option-checkbox {
+      width: 22px; height: 22px;
+      border-radius: 4px;
+      border: 2px solid var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all var(--transition);
+    }
+    .option-item.selected .option-checkbox {
+      border-color: var(--primary);
+      background: var(--primary);
+    }
+    .option-item.selected .option-checkbox::after {
+      content: "✓";
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* 判断大按钮 */
+    .judge-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+    .judge-btn {
+      padding: 40px 20px;
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--border-glass);
+      background: var(--bg-glass);
+      font-size: 1.3rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all var(--transition);
+      color: var(--text-secondary);
+      font-family: var(--font-family);
+      text-align: center;
+    }
+    .judge-btn:hover {
+      border-color: var(--border-glass);
+      color: var(--text-primary);
+    }
+    .judge-btn.selected-true {
+      border-color: var(--success);
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .judge-btn.selected-false {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* 底部按钮 */
+    .exam-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: auto;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-glass);
+    }
+    .submit-btn {
+      background: linear-gradient(135deg, #dc2626, #ef4444);
+      color: #fff;
+      border: none;
+      padding: 12px 32px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+      box-shadow: 0 4px 20px rgba(239,68,68,0.3);
+    }
+    .submit-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 30px rgba(239,68,68,0.45);
+    }
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 整卷预览按钮 */
+    .preview-btn {
+      background: var(--info-bg);
+      border: 1px solid var(--primary);
+      color: var(--primary-light);
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+      margin-left: 12px;
+    }
+    .preview-btn:hover {
+      background: rgba(99,102,241,0.15);
+      border-color: var(--primary-light);
+    }
+
+    /* 整卷预览弹窗 */
+    .preview-modal {
+      max-width: 700px;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    .preview-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-glass);
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .preview-item:hover {
+      background: rgba(255,255,255,0.04);
+    }
+    .preview-item:last-child {
+      border-bottom: none;
+    }
+    .preview-num {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      flex-shrink: 0;
+      color: var(--text-muted);
+    }
+    .preview-item.answered .preview-num {
+      background: var(--success-bg);
+      color: var(--success);
+    }
+    .preview-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .preview-info .preview-title {
+      font-size: 0.88rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview-info .preview-meta {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .preview-status {
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+    .preview-status.done {
+      color: var(--success);
+    }
+    .preview-status.pending {
+      color: var(--text-muted);
+    }
+
+    /* 防作弊：禁止选中 */
+    body.exam-active {
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+    }
+    body.exam-active .preview-modal * {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* ========== 整卷预览：试卷模式 ========== */
+    .question-section {
+      padding: 28px 0;
+      border-bottom: 1px solid var(--border-glass);
+      scroll-margin-top: 120px;
+    }
+    .question-section:first-child {
+      padding-top: 0;
+    }
+    .question-section.answered-section {
+      border-left: 3px solid rgba(34,197,94,0.35);
+      padding-left: 29px;
+    }
+    .question-section:not(.answered-section) {
+      border-left: 3px solid transparent;
+      padding-left: 29px;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .section-num {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .section-score {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-left: auto;
+      background: rgba(255,255,255,0.04);
+      padding: 2px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border-glass);
+    }
+    .exit-fullpaper-btn {
+      position: fixed;
+      top: 80px;
+      right: 32px;
+      z-index: 100;
+      background: rgba(99,102,241,0.15);
+      border: 1px solid var(--primary);
+      color: var(--primary-light);
+      padding: 8px 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: var(--font-family);
+      transition: all var(--transition);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .exit-fullpaper-btn:hover {
+      background: rgba(99,102,241,0.25);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(99,102,241,0.25);
+    }
+
+    @media (max-width: 768px) {
+      .exam-container {
+        grid-template-columns: 1fr;
+      }
+      .question-nav {
+        position: static;
+        order: 2;
+        margin-top: 20px;
+      }
+      .nav-grid { grid-template-columns: repeat(8, 1fr); }
+      .judge-options { grid-template-columns: 1fr; }
+      .exam-header { flex-direction: column; gap: 8px; align-items: flex-start; }
+      .countdown { font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <th:block th:replace="~{fragments/header :: navbar}" />
+
+  <div class="page-wrapper">
+    <div class="exam-header container">
+      <h2 id="paperTitle">加载中...</h2>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="preview-btn" id="previewBtn" onclick="openPreview()" style="display:none;">整卷预览</button>
+        <div class="countdown" id="countdown">--:--:--</div>
+      </div>
+    </div>
+
+    <div class="exam-container container" id="examContainer" style="display:none;">
+      <!-- 左侧题目导航 -->
+      <div class="question-nav">
+        <h4>题目导航</h4>
+        <div class="nav-grid" id="navGrid"></div>
+        <div class="mt-12 text-xs text-muted">
+          <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:rgba(34,197,94,0.3);margin-right:4px;"></span>已答
+          <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:rgba(99,102,241,0.4);margin-left:8px;margin-right:4px;"></span>当前
+        </div>
+      </div>
+
+      <!-- 右侧题目区 -->
+      <div class="question-panel" id="questionPanel">
+        <div class="spinner spinner-center" id="qLoading"></div>
+      </div>
+    </div>
+
+    <div class="empty-state hidden" id="examError">
+      <div class="empty-icon">⚠</div>
+      <p id="examErrorMsg">加载失败</p>
+      <a href="/paper" class="btn btn-outline mt-16">返回试卷列表</a>
+    </div>
+  </div>
+
+  <!-- 提交确认模态框 -->
+  <div class="modal-overlay hidden" id="submitConfirmModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>确认交卷</h3>
+        <button class="modal-close" onclick="Modal.close('#submitConfirmModal')">&times;</button>
+      </div>
+      <p style="color:var(--text-secondary);line-height:1.7;">
+        你已作答 <strong id="answeredCount">0</strong> / <span id="totalCount">0</span> 题，未答题目将计0分。
+      </p>
+      <p style="color:var(--warning);font-size:0.85rem;margin-top:8px;">交卷后无法修改答案，确定要提交吗？</p>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="Modal.close('#submitConfirmModal')">继续作答</button>
+        <button class="btn btn-danger" onclick="doSubmit()">确认交卷</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 整卷预览弹窗 -->
+  <div class="modal-overlay hidden" id="previewModal">
+    <div class="modal preview-modal">
+      <div class="modal-header">
+        <h3>整卷预览</h3>
+        <button class="modal-close" onclick="closePreview()">&times;</button>
+      </div>
+      <div style="padding:4px 0;" id="previewList"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closePreview()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <th:block th:replace="~{fragments/footer :: footer}" />
+
+  <script th:src="@{/js/app.js}"></script>
+  <script th:inline="javascript">
+    /*<![CDATA[*/
+    var paperId = /*[[${paperId}]]*/ 0;
+    var currentIndex = 0;
+    var questions = [];
+    var answers = {};
+    var examRecordId = null;
+    var countdownTimer = null;
+
+    (function init() {
+      if (!getCurrentUser()) { window.location.href = '/auth/login'; return; }
+      if (!paperId) { showError('缺少试卷ID'); return; }
+      startExam();
+    })();
+
+    async function startExam() {
+      try {
+        resp = await api.post('/exam/start/' + paperId);
+        examRecordId = resp.data.recordId;
+        questions = resp.data.questions || [];
+        if (questions.length === 0) {
+          showError('该试卷暂无题目');
+          return;
+        }
+        setupUI();
+      } catch (err) {
+        showError('开始考试失败：' + (err.message || '请检查试卷状态'));
+      }
+    }
+
+    function setupUI() {
+      document.getElementById('examContainer').style.display = '';
+      document.getElementById('paperTitle').textContent = resp && resp.data ? (resp.data.paperTitle || '考试') : '考试';
+      document.getElementById('previewBtn').style.display = '';
+
+      /* 防作弊 */
+      document.body.classList.add('exam-active');
+      setupAntiCheat();
+
+      /* 题目导航 */
+      var navGrid = document.getElementById('navGrid');
+      navGrid.innerHTML = '';
+      for (var i = 0; i < questions.length; i++) {
+        var btn = document.createElement('button');
+        btn.className = 'nav-btn';
+        btn.textContent = (i + 1);
+        btn.setAttribute('data-index', i);
+        (function(idx) {
+          btn.addEventListener('click', function() {
+            if (isFullPaperMode) { scrollToQuestion(idx); }
+            else { goToQuestion(idx); }
+          });
+        })(i);
+        navGrid.appendChild(btn);
+      }
+
+      /* 倒计时 */
+      var duration = (resp.data.duration || 60) * 60 * 1000;
+      var endTime = new Date(Date.now() + duration).toISOString();
+      countdownTimer = startCountdown(document.getElementById('countdown'), endTime, function() {
+        Toast.warning('考试时间到，系统将自动交卷');
+        doSubmit();
+      });
+
+      goToQuestion(0);
+    }
+
+    function goToQuestion(index) {
+      currentIndex = index;
+      var q = questions[index];
+      if (!q) return;
+
+      /* 更新导航 */
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        var idx = parseInt(btn.dataset.index);
+        btn.classList.remove('current');
+        if (idx === index) btn.classList.add('current');
+      });
+
+      /* 渲染题目 */
+      var panel = document.getElementById('questionPanel');
+      var typeMap = { single: '单选', multi: '多选', judge: '判断' };
+      var typeBadgeClass = { single: 'type-single', multi: 'type-multi', judge: 'type-judge' };
+
+      var html =
+        '<div class="question-number">第 ' + (index + 1) + ' / ' + questions.length + ' 题 <span style="color:var(--cyan);font-weight:600;">[' + (q.score || 0) + '分]</span></div>' +
+        '<span class="question-type-badge type-badge ' + (typeBadgeClass[q.type] || 'type-single') + '">' + (typeMap[q.type] || q.type) + '</span>' +
+        '<div class="question-content">' + escapeHtml(q.content) + '</div>';
+
+      /* 选项区域 */
+      if (q.type === 'judge') {
+        var userAnswer = answers[q.id] || '';
+        html += '<div class="judge-options">' +
+          '<button class="judge-btn ' + (userAnswer === '正确' ? 'selected-true' : '') + '" onclick="selectJudge(' + q.id + ', \'正确\')">✓ 正确</button>' +
+          '<button class="judge-btn ' + (userAnswer === '错误' ? 'selected-false' : '') + '" onclick="selectJudge(' + q.id + ', \'错误\')">✗ 错误</button>' +
+        '</div>';
+      } else {
+        var options = [];
+        try { options = JSON.parse(q.options || '[]'); } catch(e) { options = []; }
+        html += '<div class="options-area">';
+        var isMulti = q.type === 'multi';
+        var userAnswers = answers[q.id] ? answers[q.id].split(',') : [];
+        options.forEach(function(opt, oi) {
+          var label = String.fromCharCode(65 + oi);
+          var text;
+          if (typeof opt === 'string') {
+            // 选项字符串可能为 "A. 可以" 格式，提取纯文本
+            var match = opt.match(/^[A-Z][.、．]\s*(.+)/);
+            text = match ? match[1] : opt;
+          } else {
+            label = opt.label || label;
+            text = opt.text || '';
+          }
+          var isSelected = isMulti ? userAnswers.indexOf(label) >= 0 : (answers[q.id] === label);
+          html +=
+            '<div class="option-item ' + (isSelected ? 'selected' : '') + '" onclick="selectOption(' + q.id + ', \'' + label + '\', ' + isMulti + ')">' +
+              '<div class="' + (isMulti ? 'option-checkbox' : 'option-radio') + '"></div>' +
+              '<span>' + escapeHtml(label + '. ' + text) + '</span>' +
+            '</div>';
+        });
+        html += '</div>';
+      }
+
+      /* 底部按钮 */
+      html += '<div class="exam-actions">' +
+        '<button class="btn btn-outline" ' + (index === 0 ? 'disabled' : '') + ' onclick="goToQuestion(' + (index - 1) + ')">← 上一题</button>' +
+        '<div class="flex gap-12">' +
+          (index < questions.length - 1
+            ? '<button class="btn btn-primary" onclick="goToQuestion(' + (index + 1) + ')">下一题 →</button>'
+            : '<button class="submit-btn" onclick="openSubmitConfirm()">提交试卷</button>') +
+        '</div>' +
+      '</div>';
+
+      if (index === questions.length - 1) {
+        html = html.replace('exam-actions', 'exam-actions').replace(
+          '上一题 →',
+          '上一题'
+        );
+        /* 最后一题显示提交按钮 */
+        html = html.replace('下一题 →</button>', '</button>');
+      }
+
+      panel.innerHTML = html;
+    }
+
+    window.selectOption = function(qid, label, isMulti) {
+      if (isMulti) {
+        var current = answers[qid] ? answers[qid].split(',') : [];
+        var idx = current.indexOf(label);
+        if (idx >= 0) current.splice(idx, 1);
+        else current.push(label);
+        answers[qid] = current.sort().join(',');
+      } else {
+        answers[qid] = label;
+      }
+      markAnswered(qid);
+      if (isFullPaperMode) { refreshQuestionSection(currentIndex); }
+      else { goToQuestion(currentIndex); }
+    };
+
+    window.selectJudge = function(qid, value) {
+      answers[qid] = value;
+      markAnswered(qid);
+      if (isFullPaperMode) { refreshQuestionSection(currentIndex); }
+      else { goToQuestion(currentIndex); }
+    };
+
+    /* 整卷模式下选项选择（使用闭包捕获 index） */
+    window.selectOptionFP = function(qid, label, isMulti, index) {
+      if (isMulti) {
+        var current = answers[qid] ? answers[qid].split(',') : [];
+        var idx = current.indexOf(label);
+        if (idx >= 0) current.splice(idx, 1);
+        else current.push(label);
+        answers[qid] = current.sort().join(',');
+      } else {
+        answers[qid] = label;
+      }
+      markAnswered(qid);
+      refreshQuestionSection(index);
+    };
+
+    window.selectJudgeFP = function(qid, value, index) {
+      answers[qid] = value;
+      markAnswered(qid);
+      refreshQuestionSection(index);
+    };
+
+    function markAnswered(qid) {
+      if (!answers[qid]) return;
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        var idx = parseInt(btn.dataset.index);
+        if (questions[idx] && questions[idx].id === qid) {
+          btn.classList.add('answered');
+        }
+      });
+    }
+
+    /* 提交确认 */
+    window.openSubmitConfirm = function() {
+      var totalQ = questions.length;
+      var answeredQ = Object.keys(answers).length;
+      document.getElementById('answeredCount').textContent = answeredQ;
+      document.getElementById('totalCount').textContent = totalQ;
+      Modal.open('#submitConfirmModal');
+    };
+
+    window.doSubmit = async function() {
+      if (countdownTimer) clearInterval(countdownTimer);
+      removeAntiCheat();
+      if (isFullPaperMode) { cleanupFullPaperMode(); }
+      var answerList = [];
+      questions.forEach(function(q) {
+        answerList.push({
+          questionId: q.id,
+          userAnswer: answers[q.id] || '',
+        });
+      });
+
+      try {
+        var resp = await api.post('/exam/submit', {
+          recordId: examRecordId,
+          answers: answerList,
+        });
+        Toast.success('交卷成功');
+        Modal.close('#submitConfirmModal');
+        setTimeout(function() {
+          window.location.href = '/exam/result/' + examRecordId;
+        }, 500);
+      } catch (err) {
+        Toast.error('提交失败：' + (err.message || ''));
+      }
+    };
+
+    function showError(msg) {
+      document.getElementById('examError').classList.remove('hidden');
+      document.getElementById('examErrorMsg').textContent = msg;
+    }
+
+    /* ========== 防作弊 ========== */
+    var antiCheatActive = false;
+
+    function beforeUnloadHandler(e) {
+      if (!antiCheatActive) return;
+      e.preventDefault();
+      e.returnValue = '考试期间不可离开考试页面';
+      return e.returnValue;
+    }
+
+    function contextMenuHandler(e) {
+      if (!antiCheatActive) return;
+      e.preventDefault();
+    }
+
+    function keydownHandler(e) {
+      if (!antiCheatActive) return;
+      // F12
+      if (e.keyCode === 123) { e.preventDefault(); return false; }
+      // Ctrl+Shift+I / Ctrl+Shift+J / Ctrl+Shift+C
+      if (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) {
+        e.preventDefault(); return false;
+      }
+      // Ctrl+U (view source)
+      if (e.ctrlKey && e.keyCode === 85) { e.preventDefault(); return false; }
+      // Ctrl+S (save)
+      if (e.ctrlKey && e.keyCode === 83) { e.preventDefault(); return false; }
+    }
+
+    function linkClickHandler(e) {
+      if (!antiCheatActive) return;
+      var target = e.target;
+      while (target && target.tagName !== 'A') {
+        target = target.parentElement;
+      }
+      if (!target || target.tagName !== 'A') return;
+      // 放行：弹窗内链接、错误提示区、锚点链接、javascript:伪协议
+      if (target.closest('.modal-overlay') || target.closest('#examError')) return;
+      var href = target.getAttribute('href');
+      if (!href || href === '#' || href.startsWith('#') || href.startsWith('javascript:')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      Toast.warning('考试期间不可离开考试页面');
+    }
+
+    function setupAntiCheat() {
+      antiCheatActive = true;
+      window.addEventListener('beforeunload', beforeUnloadHandler);
+      document.addEventListener('contextmenu', contextMenuHandler);
+      document.addEventListener('keydown', keydownHandler);
+      document.addEventListener('click', linkClickHandler, true);
+    }
+
+    function removeAntiCheat() {
+      antiCheatActive = false;
+      window.removeEventListener('beforeunload', beforeUnloadHandler);
+      document.removeEventListener('contextmenu', contextMenuHandler);
+      document.removeEventListener('keydown', keydownHandler);
+      document.removeEventListener('click', linkClickHandler, true);
+      document.body.classList.remove('exam-active');
+    }
+
+    /* ========== 整卷预览：试卷模式 ========== */
+    var isFullPaperMode = false;
+    var fullPaperScrollTimer = null;
+
+    window.openPreview = function() { enterFullPaperMode(); };
+
+    function enterFullPaperMode() {
+      isFullPaperMode = true;
+      renderFullPaper();
+      setupFullPaperScrollListener();
+
+      var exitBtn = document.getElementById('exitFullPaperBtn');
+      if (!exitBtn) {
+        exitBtn = document.createElement('button');
+        exitBtn.id = 'exitFullPaperBtn';
+        exitBtn.className = 'exit-fullpaper-btn';
+        exitBtn.textContent = '← 返回逐题模式';
+        exitBtn.addEventListener('click', exitFullPaper);
+        document.body.appendChild(exitBtn);
+      }
+      exitBtn.style.display = '';
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function exitFullPaper() {
+      isFullPaperMode = false;
+      removeFullPaperScrollListener();
+      cleanupFullPaperMode();
+      goToQuestion(currentIndex);
+    }
+
+    function cleanupFullPaperMode() {
+      var exitBtn = document.getElementById('exitFullPaperBtn');
+      if (exitBtn) exitBtn.style.display = 'none';
+      isFullPaperMode = false;
+      removeFullPaperScrollListener();
+    }
+
+    function renderFullPaper() {
+      var typeMap = { single: '单选', multi: '多选', judge: '判断' };
+      var typeBadgeClass = { single: 'type-single', multi: 'type-multi', judge: 'type-judge' };
+      var panel = document.getElementById('questionPanel');
+      var html = '';
+      for (var i = 0; i < questions.length; i++) {
+        var q = questions[i];
+        var ans = answers[q.id] || '';
+        var isAnswered = ans && ans.trim() !== '';
+        html += buildQuestionSectionHTML(i, q, ans, isAnswered, typeMap, typeBadgeClass);
+      }
+      // 尾部提交按钮
+      html += '<div style="text-align:center;padding:32px 0 16px;">' +
+        '<button class="submit-btn" onclick="openSubmitConfirm()">提交试卷</button>' +
+        '</div>';
+      panel.innerHTML = html;
+    }
+
+    function buildQuestionSectionHTML(index, q, ans, isAnswered, typeMap, typeBadgeClass) {
+      var cls = 'question-section' + (isAnswered ? ' answered-section' : '');
+      var h = '<div class="' + cls + '" id="q-section-' + index + '">';
+      h += '<div class="section-header">';
+      h += '<span class="section-num">第 ' + (index + 1) + ' 题</span>';
+      h += '<span class="question-type-badge type-badge ' + (typeBadgeClass[q.type] || 'type-single') + '">' + (typeMap[q.type] || q.type) + '</span>';
+      h += '<span class="section-score">' + (q.score || 0) + ' 分</span>';
+      h += '</div>';
+      h += '<div class="question-content">' + escapeHtml(q.content) + '</div>';
+
+      if (q.type === 'judge') {
+        h += '<div class="judge-options">' +
+          '<button class="judge-btn ' + (ans === '正确' ? 'selected-true' : '') + '" onclick="selectJudgeFP(' + q.id + ', \'正确\', ' + index + ')">✓ 正确</button>' +
+          '<button class="judge-btn ' + (ans === '错误' ? 'selected-false' : '') + '" onclick="selectJudgeFP(' + q.id + ', \'错误\', ' + index + ')">✗ 错误</button>' +
+          '</div>';
+      } else {
+        var options = [];
+        try { options = JSON.parse(q.options || '[]'); } catch(e) { options = []; }
+        h += '<div class="options-area">';
+        var isMulti = q.type === 'multi';
+        var userAnswers = ans ? ans.split(',') : [];
+        options.forEach(function(opt, oi) {
+          var label = String.fromCharCode(65 + oi);
+          var text;
+          if (typeof opt === 'string') {
+            var match = opt.match(/^[A-Z][.、．]\s*(.+)/);
+            text = match ? match[1] : opt;
+          } else {
+            label = opt.label || label;
+            text = opt.text || '';
+          }
+          var isSelected = isMulti ? userAnswers.indexOf(label) >= 0 : (ans === label);
+          h += '<div class="option-item ' + (isSelected ? 'selected' : '') + '" onclick="selectOptionFP(' + q.id + ', \'' + label + '\', ' + isMulti + ', ' + index + ')">' +
+            '<div class="' + (isMulti ? 'option-checkbox' : 'option-radio') + '"></div>' +
+            '<span>' + escapeHtml(label + '. ' + text) + '</span>' +
+            '</div>';
+        });
+        h += '</div>';
+      }
+      h += '</div>';
+      return h;
+    }
+
+    function refreshQuestionSection(index) {
+      if (!isFullPaperMode) return;
+      var q = questions[index];
+      var ans = answers[q.id] || '';
+      var isAnswered = ans && ans.trim() !== '';
+      var typeMap = { single: '单选', multi: '多选', judge: '判断' };
+      var typeBadgeClass = { single: 'type-single', multi: 'type-multi', judge: 'type-judge' };
+      var newHTML = buildQuestionSectionHTML(index, q, ans, isAnswered, typeMap, typeBadgeClass);
+      var section = document.getElementById('q-section-' + index);
+      if (section) {
+        var temp = document.createElement('div');
+        temp.innerHTML = newHTML;
+        section.parentNode.replaceChild(temp.firstChild, section);
+      }
+    }
+
+    function scrollToQuestion(index) {
+      var section = document.getElementById('q-section-' + index);
+      if (section) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        updateNavHighlight(index);
+      }
+    }
+
+    function updateNavHighlight(index) {
+      document.querySelectorAll('.nav-btn').forEach(function(btn) {
+        var idx = parseInt(btn.dataset.index);
+        btn.classList.remove('current');
+        if (idx === index) btn.classList.add('current');
+      });
+      currentIndex = index;
+    }
+
+    function onFullPaperScroll() {
+      if (!isFullPaperMode) return;
+      if (fullPaperScrollTimer) return;
+      fullPaperScrollTimer = setTimeout(function() {
+        fullPaperScrollTimer = null;
+        var bestIdx = 0;
+        var bestDist = Infinity;
+        for (var i = 0; i < questions.length; i++) {
+          var section = document.getElementById('q-section-' + i);
+          if (!section) continue;
+          var rect = section.getBoundingClientRect();
+          var dist = Math.abs(rect.top - 150);
+          if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+        }
+        updateNavHighlight(bestIdx);
+      }, 80);
+    }
+
+    function setupFullPaperScrollListener() {
+      window.addEventListener('scroll', onFullPaperScroll, { passive: true });
+    }
+
+    function removeFullPaperScrollListener() {
+      window.removeEventListener('scroll', onFullPaperScroll, { passive: true });
+    }
+
+    /* 存储 resp.data 引用 */
+    var resp;
+    /*]]>*/
+  </script>
+</body>
+</html>

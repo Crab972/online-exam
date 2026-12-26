@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>注册 - ExamHub</title>
+  <link rel="stylesheet" th:href="@{/css/style.css}">
+  <style>
+    .particles-bg {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      z-index: -1;
+      background: var(--bg-dark);
+    }
+    .particles-bg::before {
+      content: "";
+      position: absolute;
+      width: 300px; height: 300px;
+      background: radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%);
+      border-radius: 50%;
+      bottom: -80px; left: -60px;
+      animation: float1 10s ease-in-out infinite;
+    }
+    .particles-bg::after {
+      content: "";
+      position: absolute;
+      width: 280px; height: 280px;
+      background: radial-gradient(circle, rgba(34,211,238,0.12) 0%, transparent 70%);
+      border-radius: 50%;
+      top: -80px; right: -50px;
+      animation: float2 9s ease-in-out infinite;
+    }
+    @keyframes float1 {
+      0%,100% { transform: translate(0,0) scale(1); }
+      50% { transform: translate(20px,-20px) scale(1.1); }
+    }
+    @keyframes float2 {
+      0%,100% { transform: translate(0,0) scale(1); }
+      50% { transform: translate(-20px,15px) scale(1.12); }
+    }
+    .register-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .register-card {
+      width: 100%;
+      max-width: 540px;
+      background: var(--modal-bg);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-xl);
+      padding: 44px 40px;
+      box-shadow: var(--shadow-lg);
+      animation: slideUp 0.6s ease;
+    }
+    .register-card .logo {
+      text-align: center;
+      margin-bottom: 8px;
+      font-size: 1.5rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary-light), var(--cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .register-card h2 {
+      text-align: center;
+      font-size: 1.35rem;
+      margin-bottom: 4px;
+    }
+    .register-card .subtitle {
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      margin-bottom: 28px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .register-card .btn-primary {
+      width: 100%;
+      padding: 13px;
+      font-size: 1rem;
+      margin-top: 8px;
+    }
+    .register-card .login-link {
+      text-align: center;
+      margin-top: 18px;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
+    }
+    .register-card .login-link a {
+      color: var(--primary-light);
+      font-weight: 500;
+    }
+    .role-selector {
+      display: flex;
+      gap: 12px;
+    }
+    .role-option {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius);
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      font-family: var(--font-family);
+    }
+    .role-option:hover {
+      border-color: rgba(99,102,241,0.4);
+      color: var(--text-primary);
+    }
+    .role-option.active {
+      border-color: var(--primary);
+      background: rgba(99,102,241,0.12);
+      color: var(--primary-light);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+    }
+    @media (max-width: 768px) {
+      .register-card { padding: 32px 24px; }
+      .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="particles-bg"></div>
+
+  <div class="register-wrapper">
+    <div class="register-card">
+      <div class="logo">ExamHub</div>
+      <h2>创建你的账号</h2>
+      <p class="subtitle">加入智能在线考试平台</p>
+
+      <form id="registerForm" autocomplete="off">
+        <div class="form-group">
+          <label for="username">用户名 <span class="text-danger">*</span></label>
+          <input type="text" id="username" class="form-input" placeholder="请输入用户名" required minlength="3" maxlength="30">
+          <span class="form-error hidden" id="usernameError"></span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="password">密码 <span class="text-danger">*</span></label>
+            <input type="password" id="password" class="form-input" placeholder="至少6位" required minlength="6">
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">确认密码 <span class="text-danger">*</span></label>
+            <input type="password" id="confirmPassword" class="form-input" placeholder="再次输入密码" required>
+            <span class="form-error hidden" id="pwdError"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="realName">真实姓名</label>
+          <input type="text" id="realName" class="form-input" placeholder="请输入真实姓名">
+        </div>
+
+        <div class="form-group">
+          <label>角色</label>
+          <div class="role-selector" id="roleSelector">
+            <button type="button" class="role-option active" data-role="student">学生</button>
+            <button type="button" class="role-option" data-role="teacher">教师</button>
+          </div>
+          <input type="hidden" id="role" value="student">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="email">邮箱</label>
+            <input type="email" id="email" class="form-input" placeholder="example@mail.com">
+          </div>
+          <div class="form-group">
+            <label for="phone">手机号</label>
+            <input type="tel" id="phone" class="form-input" placeholder="11位手机号" maxlength="11">
+          </div>
+        </div>
+
+        <div id="registerError" class="form-error hidden" style="text-align:center;margin-bottom:12px;"></div>
+
+        <button type="submit" class="btn btn-primary" id="regBtn">
+          <span id="regBtnText">注 册</span>
+          <span class="spinner spinner-sm hidden" id="regSpinner"></span>
+        </button>
+      </form>
+
+      <p class="login-link">
+        已有账号？<a href="/auth/login">立即登录</a>
+      </p>
+    </div>
+  </div>
+
+  <script th:src="@{/js/app.js}"></script>
+  <script>
+    /* 角色选择器 */
+    document.querySelectorAll('.role-option').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        document.querySelectorAll('.role-option').forEach(function(b) { b.classList.remove('active'); });
+        this.classList.add('active');
+        document.getElementById('role').value = this.dataset.role;
+      });
+    });
+
+    /* 注册逻辑 */
+    document.getElementById('registerForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+
+      var pwd = document.getElementById('password').value;
+      var confirmPwd = document.getElementById('confirmPassword').value;
+      var pwdError = document.getElementById('pwdError');
+      var registerError = document.getElementById('registerError');
+
+      pwdError.classList.add('hidden');
+      registerError.classList.add('hidden');
+
+      if (pwd !== confirmPwd) {
+        pwdError.textContent = '两次输入的密码不一致';
+        pwdError.classList.remove('hidden');
+        return;
+      }
+      if (pwd.length < 6) {
+        pwdError.textContent = '密码至少6位';
+        pwdError.classList.remove('hidden');
+        return;
+      }
+
+      var btn = document.getElementById('regBtn');
+      var btnText = document.getElementById('regBtnText');
+      var spinner = document.getElementById('regSpinner');
+      btn.disabled = true;
+      btnText.classList.add('hidden');
+      spinner.classList.remove('hidden');
+
+      try {
+        var resp = await api.post('/auth/register', {
+          username: document.getElementById('username').value.trim(),
+          password: pwd,
+          realName: document.getElementById('realName').value.trim(),
+          role: document.getElementById('role').value,
+          email: document.getElementById('email').value.trim(),
+          phone: document.getElementById('phone').value.trim()
+        });
+        Toast.success('注册成功，即将跳转登录页');
+        setTimeout(function() { window.location.href = '/auth/login'; }, 800);
+      } catch (err) {
+        registerError.textContent = err.message || '注册失败';
+        registerError.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btnText.classList.remove('hidden');
+        spinner.classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>

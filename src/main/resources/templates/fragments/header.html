@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body>
+  <!--
+    导航栏公共片段
+    使用方式：<th:block th:replace="~{fragments/header :: navbar}"/>
+  -->
+  <th:block th:fragment="navbar">
+    <nav class="navbar">
+      <!-- 左段：Logo -->
+      <div class="navbar-left">
+        <a href="/" class="navbar-brand">
+          <span class="logo-icon">E</span>
+          <span>Exam<span class="text-gradient">Hub</span></span>
+        </a>
+      </div>
+
+      <!-- 汉堡菜单按钮（移动端） -->
+      <button class="hamburger" onclick="document.querySelector('.navbar-nav').classList.toggle('open')" aria-label="菜单">
+        <span></span><span></span><span></span>
+      </button>
+
+      <!-- 中段：导航菜单（严格居中） -->
+      <div class="navbar-center">
+        <div class="navbar-nav">
+          <a href="/" th:classappend="${#strings.equals(currentPage, 'home')} ? 'active'">首页</a>
+          <a href="/question" id="navQuestion" th:classappend="${#strings.equals(currentPage, 'question')} ? 'active'" style="display:none;">题库</a>
+          <a href="/wrong-answers" id="navWrong" th:classappend="${#strings.equals(currentPage, 'wrongAnswers')} ? 'active'" style="display:none;">错题集</a>
+          <a href="/teacher/students" id="navStudents" th:classappend="${#strings.equals(currentPage, 'teacherStudents')} ? 'active'" style="display:none;">学生管理</a>
+          <a href="/paper" th:classappend="${#strings.equals(currentPage, 'paper')} ? 'active'">试卷</a>
+          <a href="/stats" th:classappend="${#strings.equals(currentPage, 'stats')} ? 'active'">统计</a>
+          <a href="/ai" th:classappend="${#strings.equals(currentPage, 'ai')} ? 'active'">AI 助手</a>
+        </div>
+      </div>
+
+      <!-- 右段：主题切换 + 账号（紧凑相邻） -->
+      <div class="navbar-right">
+        <button class="theme-toggle" id="themeToggle" title="切换亮色/暗色模式" aria-label="切换主题">
+          <span class="theme-icon">🌙</span>
+        </button>
+
+        <div class="user-dropdown" id="userDropdown">
+          <button class="user-dropdown-toggle" onclick="document.getElementById('userDropdownMenu').classList.toggle('show')">
+            <span class="user-avatar" id="userAvatar">U</span>
+            <span id="userName">用户</span>
+          </button>
+          <div class="user-dropdown-menu" id="userDropdownMenu">
+            <a href="javascript:void(0)" id="userRoleDisplay" style="pointer-events:none;opacity:0.6;"></a>
+            <div class="divider"></div>
+            <button class="logout-btn" onclick="logout()">退出登录</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <script th:inline="javascript">
+      /*<![CDATA[*/
+      document.addEventListener('DOMContentLoaded', function() {
+        var user = getCurrentUser();
+        if (user) {
+          document.getElementById('userName').textContent = user.realName || user.username;
+          document.getElementById('userAvatar').textContent = (user.realName || user.username).charAt(0).toUpperCase();
+          var roleText = user.role === 'teacher' ? '教师' : '学生';
+          document.getElementById('userRoleDisplay').textContent = '角色：' + roleText;
+
+          // 根据角色动态显示导航链接
+          if (user.role === 'teacher') {
+            document.getElementById('navQuestion').style.display = '';
+            document.getElementById('navStudents').style.display = '';
+          } else {
+            document.getElementById('navWrong').style.display = '';
+          }
+        } else {
+          window.location.href = '/auth/login';
+        }
+      });
+      /*]]>*/
+    </script>
+  </th:block>
+</body>
+</html>

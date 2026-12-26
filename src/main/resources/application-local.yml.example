@@ -1,0 +1,15 @@
+# 本地运行配置模板
+# 用法：复制本文件为 application-local.yml，填入自己的值，然后以 local profile 启动：
+#   mvn spring-boot:run -Dspring-boot.run.profiles=local
+# application-local.yml 已在 .gitignore 中忽略，不会被提交。
+
+spring:
+  datasource:
+    username: root
+    password: your-mysql-password
+
+jwt:
+  secret: your-own-random-jwt-secret
+
+ai:
+  api-key: your-siliconflow-api-key
